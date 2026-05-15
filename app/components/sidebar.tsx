@@ -1,12 +1,15 @@
 "use client";
 
 import { cn } from "@/lib/utils";
-import { Home, Bot, Wrench, Activity, Settings, GitBranch, Plus } from "lucide-react";
+import { Home, Bot, Wrench, Activity, Settings, GitBranch, Plus, CheckSquare, Calendar, Folder } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const navItems = [
   { name: "Overview", href: "/", icon: Home },
+  { name: "Tasks", href: "/tasks", icon: CheckSquare },
+  { name: "Calendar", href: "/calendar", icon: Calendar },
+  { name: "Projects", href: "/projects", icon: Folder },
   { name: "Agents", href: "/agents", icon: Bot },
   { name: "Tools", href: "/tools", icon: Wrench },
   { name: "Activity", href: "/activity", icon: Activity },

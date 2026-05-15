@@ -1,4 +1,6 @@
-import "./globals.css";
+"use client";
+
+import { useState, useEffect } from "react";
 import { Sidebar } from "./components/sidebar";
 import { TopNav } from "./components/topnav";
 import { AgentStatusGrid } from "./components/agent-status-card";
@@ -6,7 +8,47 @@ import { ActivityFeed } from "./components/activity-feed";
 import { ToolBuilderSection } from "./components/tool-builder-section";
 import { Activity, Bot, Zap, TrendingUp } from "lucide-react";
 
+interface Task {
+  id: string;
+  status: string;
+}
+
+interface CronJob {
+  id: string;
+  enabled: boolean;
+}
+
 export default function Home() {
+  const [taskCount, setTaskCount] = useState(0);
+  const [completedCount, setCompletedCount] = useState(0);
+  const [activeCount, setActiveCount] = useState(0);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetchData();
+  }, []);
+
+  const fetchData = async () => {
+    try {
+      // Fetch tasks
+      const tasksRes = await fetch("/api/tasks");
+      const tasks: Task[] = await tasksRes.json();
+      setTaskCount(tasks.length);
+      setCompletedCount(tasks.filter(t => t.status === "done" || t.status === "complete").length);
+      setActiveCount(tasks.filter(t => t.status === "in_progress" || t.status === "assigned").length);
+      
+      // Fetch cron jobs for active count
+      const cronRes = await fetch("/api/cron");
+      const crons: CronJob[] = await cronRes.json();
+      const activeCrons = crons.filter(c => c.enabled).length;
+      setActiveCount(prev => prev + activeCrons);
+    } catch (error) {
+      console.error("Failed to fetch data:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-slate-950">
       <Sidebar />
@@ -29,7 +71,7 @@ export default function Home() {
                 </div>
                 <div>
                   <p className="text-slate-400 text-sm">Active Agents</p>
-                  <p className="text-white text-2xl font-semibold">4</p>
+                  <p className="text-white text-2xl font-semibold">{loading ? "..." : activeCount}</p>
                 </div>
               </div>
             </div>
@@ -40,8 +82,8 @@ export default function Home() {
                   <Zap className="w-5 h-5 text-green-400" />
                 </div>
                 <div>
-                  <p className="text-slate-400 text-sm">Tasks Today</p>
-                  <p className="text-white text-2xl font-semibold">23</p>
+                  <p className="text-slate-400 text-sm">Total Tasks</p>
+                  <p className="text-white text-2xl font-semibold">{loading ? "..." : taskCount}</p>
                 </div>
               </div>
             </div>
@@ -52,8 +94,8 @@ export default function Home() {
                   <Activity className="w-5 h-5 text-amber-400" />
                 </div>
                 <div>
-                  <p className="text-slate-400 text-sm">Events</p>
-                  <p className="text-white text-2xl font-semibold">156</p>
+                  <p className="text-slate-400 text-sm">Completed</p>
+                  <p className="text-white text-2xl font-semibold">{loading ? "..." : completedCount}</p>
                 </div>
               </div>
             </div>
@@ -64,8 +106,8 @@ export default function Home() {
                   <TrendingUp className="w-5 h-5 text-blue-400" />
                 </div>
                 <div>
-                  <p className="text-slate-400 text-sm">Uptime</p>
-                  <p className="text-white text-2xl font-semibold">99.2%</p>
+                  <p className="text-slate-400 text-sm">In Progress</p>
+                  <p className="text-white text-2xl font-semibold">{loading ? "..." : activeCount}</p>
                 </div>
               </div>
             </div>

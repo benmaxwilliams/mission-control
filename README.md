@@ -1,36 +1,73 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Mission Control - Next.js Dashboard
 
-## Getting Started
+A polished multi-agent dashboard built with Next.js 14, Tailwind CSS, and Shadcn/ui.
 
-First, run the development server:
+## Features
+
+- **Sidebar Navigation** - Overview, Agents, Tools, Activity, Settings
+- **Top Nav** - Search with keyboard shortcut (⌘K), notifications, "New Agent" action
+- **Agent Status Cards** - Real-time status (online/busy/idle/offline), task count, last active
+- **Activity Feed** - Recent events with type icons and timestamps
+- **Tool Builder Section** - Card grid showing available tools with status badges
+- **Stats Dashboard** - Active agents, tasks today, events, uptime metrics
+
+## Tech Stack
+
+- Next.js 14 (App Router)
+- Tailwind CSS
+- Shadcn/ui components
+- Lucide React icons
+
+## Deployment
+
+### Vercel (Recommended)
+
+1. Push this repository to GitHub
+2. Go to [Vercel](https://vercel.com/new)
+3. Import the repository
+4. Deploy with default settings (Next.js framework)
+
+The app will auto-deploy on every push to main.
+
+### Local Development
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000)
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Build
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm run build
+```
 
-## Learn More
+## Project Structure
 
-To learn more about Next.js, take a look at the following resources:
+```
+mission-control/
+├── app/
+│   ├── components/          # New App Router components
+│   │   ├── sidebar.tsx
+│   │   ├── topnav.tsx
+│   │   ├── agent-status-card.tsx
+│   │   ├── activity-feed.tsx
+│   │   └── tool-builder-section.tsx
+│   ├── fonts/
+│   ├── globals.css
+│   ├── layout.tsx
+│   └── page.tsx             # Main dashboard
+├── components/
+│   └── ui/                  # Shadcn/ui components
+├── lib/
+│   └── utils.ts             # cn() utility
+├── public/
+└── package.json
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Status
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+✅ Build successful
+✅ Ready for Vercel deployment
