@@ -43,7 +43,7 @@ const priorityColors = {
   low: "#2EA043",
 };
 
-const ownerOptions = ["foreman", "builder", "schedule-manager", "architect", "ben"];
+const ownerOptions = ["foreman", "builder", "schedule-manager", "planner", "manager", "architect", "Ben"];
 
 const defaultProjectOptions = [
   { id: "P001", name: "Mission Control" },
