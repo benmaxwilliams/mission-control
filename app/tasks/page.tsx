@@ -20,6 +20,7 @@ interface Task {
   actual_minutes?: number;
   project_id?: string;
   goal?: string;
+  blocker?: string;
 }
 
 interface ProjectOption {
@@ -85,6 +86,7 @@ export default function TasksPage() {
   const [editProject, setEditProject] = useState<string>("other");
   const [editEstimate, setEditEstimate] = useState<string>("");
   const [editType, setEditType] = useState<"task" | "defect">("task");
+  const [editBlocker, setEditBlocker] = useState<string>("");
   
   const [viewMode, setViewMode] = useState<ViewMode>("kanban");
   const [showFilters, setShowFilters] = useState(false);
@@ -119,8 +121,8 @@ export default function TasksPage() {
   const fetchTasks = async () => {
     try {
       const res = await fetch("/api/tasks");
-      const data = await res.json();
-      setTasks(data);
+      const json = await res.json();
+      setTasks(json.data || json);
     } catch (error) {
       console.error("Failed to fetch tasks:", error);
     } finally {
@@ -151,7 +153,8 @@ export default function TasksPage() {
       });
       
       if (res.ok) {
-        const newTask = await res.json();
+        const json = await res.json();
+        const newTask = json.data || json;
         setTasks([...tasks, newTask]);
         setShowNewModal(false);
         setNewTaskTitle("");
@@ -232,6 +235,21 @@ export default function TasksPage() {
   };
 
   const getTasksByStatus = (status: string) => filteredTasks.filter((t) => t.status === status);
+
+  // Group tasks by project for swimlane view
+  const getProjects = () => {
+    const projectIds = [...new Set(filteredTasks.map(t => t.project_id || 'other'))];
+    return projectIds.map(id => {
+      const project = projects.find(p => p.id === id);
+      return {
+        id: id || 'other',
+        name: project?.name || (id === 'other' ? 'Other' : id)
+      };
+    });
+  };
+
+  const getTasksByStatusAndProject = (status: string, projectId: string) => 
+    filteredTasks.filter((t) => t.status === status && (t.project_id || 'other') === projectId);
 
   const filteredTasks = tasks.filter(t => {
     if (t.status === DESIGN_STATUS) return false;
@@ -349,6 +367,7 @@ export default function TasksPage() {
                     <option value="blocked">Blocked</option>
                     <option value="in_review">In Review</option>
                     <option value="done">Done</option>
+                    <option value="design">Design</option>
                   </select>
                 </div>
 
@@ -407,76 +426,83 @@ export default function TasksPage() {
           )}
 
           {viewMode === "kanban" ? (
-            <div className="flex gap-4 h-[calc(100vh-280px)] overflow-x-auto pb-4">
-              {columns.map((column) => (
-                <div
-                  key={column.id}
-                  className="flex-1 min-w-[280px] bg-slate-900/30 rounded-xl p-3 border border-slate-800 flex flex-col"
-                  onDragOver={handleDragOver}
-                  onDrop={() => handleDrop(column.id)}
-                >
-                  <div className="flex items-center gap-2 mb-3">
-                    <div className="w-2 h-2 rounded-full" style={{ backgroundColor: column.color }} />
-                    <h3 className="text-sm font-medium text-slate-300">{column.title}</h3>
-                    <span className="text-xs text-slate-500">({getTasksByStatus(column.id).length})</span>
+            <div className="flex gap-6 h-[calc(100vh-280px)] overflow-x-auto pb-4">
+              {getProjects().map((project) => (
+                <div key={project.id} className="flex-1 min-w-[320px] bg-slate-900/20 rounded-xl border border-slate-800 flex flex-col">
+                  {/* Swimlane Header */}
+                  <div className="sticky top-0 bg-slate-900/80 backdrop-blur px-3 py-2 border-b border-slate-800 rounded-t-xl">
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-sm font-semibold text-white">{project.name}</h3>
+                      <span className="text-xs text-slate-500">
+                        {getTasksByStatusAndProject('backlog', project.id).length +
+                          getTasksByStatusAndProject('in_progress', project.id).length +
+                          getTasksByStatusAndProject('blocked', project.id).length +
+                          getTasksByStatusAndProject('in_review', project.id).length +
+                          getTasksByStatusAndProject('done', project.id).length} tasks
+                      </span>
+                    </div>
                   </div>
-
-                  <div className="flex-1 overflow-y-auto space-y-2">
-                    {getTasksByStatus(column.id).map((task) => (
+                  
+                  {/* Columns within swimlane */}
+                  <div className="flex flex-1 gap-2 p-2 overflow-x-auto">
+                    {columns.map((column) => (
                       <div
-                        key={task.id}
-                        draggable
-                        onDragStart={() => handleDragStart(task)}
-                        className="bg-slate-800/50 border border-slate-700 rounded-lg p-3 cursor-grab hover:bg-slate-800 transition-colors group"
+                        key={`${project.id}-${column.id}`}
+                        className="flex-1 min-w-[140px] bg-slate-900/30 rounded-lg p-2 flex flex-col"
+                        onDragOver={handleDragOver}
+                        onDrop={() => handleDrop(column.id)}
                       >
-                        <div className="flex items-start justify-between mb-2">
-                          <h4 className="text-sm font-medium text-white">{task.title}</h4>
-                          <button
-                            onClick={() => {
-                              setEditingTask(task);
-                              setEditTitle(task.title);
-                              setEditDescription(task.description || "");
-                              setEditPriority(task.priority);
-                              setEditStatus(task.status);
-                              setEditOwner(task.owner);
-                              setEditProject(task.project_id || "other");
-                              setEditEstimate(task.estimated_minutes?.toString() || "");
-                              setEditType(task.type || "task");
-                            }}
-                            className="opacity-0 group-hover:opacity-100 text-slate-500 hover:text-cyan-400 transition-opacity"
-                          >
-                            <Edit2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                        
-                        {task.description && (
-                          <p className="text-xs text-slate-400 mb-2 line-clamp-2">{task.description}</p>
-                        )}
-                        
-                        <div className="flex items-center justify-between text-xs">
-                          <div className="flex items-center gap-2">
-                            <Flag className="w-3 h-3" style={{ color: priorityColors[task.priority] }} />
-                            <span className="text-slate-400 capitalize">{task.priority}</span>
-                            {task.type === "defect" && (
-                              <span className="px-1.5 py-0.5 rounded text-xs font-medium bg-red-500/20 text-red-400">
-                                Defect
-                              </span>
-                            )}
-                          </div>
-                          <div className="flex items-center gap-1 text-slate-500">
-                            <User className="w-3 h-3" />
-                            <span className="capitalize">{task.owner}</span>
-                          </div>
+                        <div className="flex items-center gap-1.5 mb-2">
+                          <div className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: column.color }} />
+                          <h4 className="text-xs font-medium text-slate-400">{column.title}</h4>
+                          <span className="text-xs text-slate-600">({getTasksByStatusAndProject(column.id, project.id).length})</span>
                         </div>
 
-                        <div className="mt-2 pt-2 border-t border-slate-700 flex justify-between text-xs text-slate-500">
-                          <span>{formatDate(task.created_at)}</span>
-                          {(task.estimated_minutes || task.actual_minutes) && (
-                            <span>
-                              {task.estimated_minutes ? `${task.estimated_minutes}m` : "-"}
-                              {task.actual_minutes ? ` / ${task.actual_minutes}m` : ""}
-                            </span>
-                          )}
+                        <div className="flex-1 overflow-y-auto space-y-1.5 min-h-[50px]">
+                          {getTasksByStatusAndProject(column.id, project.id).map((task) => (
+                            <div
+                              key={task.id}
+                              draggable
+                              onDragStart={() => handleDragStart(task)}
+                              className="bg-slate-800/50 border border-slate-700 rounded-lg p-2 cursor-grab hover:bg-slate-800 transition-colors group"
+                            >
+                              <div className="flex items-start justify-between mb-1">
+                                <h5 className="text-xs font-medium text-white line-clamp-2">{task.title}</h5>
+                                <button
+                                  onClick={() => {
+                                    setEditingTask(task);
+                                    setEditTitle(task.title);
+                                    setEditDescription(task.description || "");
+                                    setEditPriority(task.priority);
+                                    setEditStatus(task.status);
+                                    setEditOwner(task.owner);
+                                    setEditProject(task.project_id || "other");
+                                    setEditEstimate(task.estimated_minutes?.toString() || "");
+                                    setEditType(task.type || "task");
+                                    setEditBlocker(task.blocker || "");
+                                  }}
+                                  className="opacity-0 group-hover:opacity-100 text-slate-500 hover:text-cyan-400 transition-opacity shrink-0"
+                                >
+                                  <Edit2 className="w-3 h-3" />
+                                </button>
+                              </div>
+                              
+                              <div className="flex items-center justify-between text-[10px]">
+                                <div className="flex items-center gap-1">
+                                  <Flag className="w-2.5 h-2.5" style={{ color: priorityColors[task.priority] }} />
+                                  <span className="text-slate-500 capitalize">{task.priority}</span>
+                                  {task.type === "defect" && (
+                                    <span className="px-1 py-0.5 rounded text-[10px] font-medium bg-red-500/20 text-red-400">
+                                      Defect
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="flex items-center gap-1 text-slate-500">
+                                  <span className="capitalize">{task.owner}</span>
+                                </div>
+                              </div>
+                            </div>
+                          ))}
                         </div>
                       </div>
                     ))}
@@ -552,6 +578,7 @@ export default function TasksPage() {
                             setEditProject(task.project_id || "other");
                             setEditEstimate(task.estimated_minutes?.toString() || "");
                             setEditType(task.type || "task");
+                            setEditBlocker(task.blocker || "");
                           }}
                           className="text-slate-500 hover:text-cyan-400 transition-colors"
                         >
@@ -745,6 +772,7 @@ export default function TasksPage() {
                     <option value="blocked">Blocked</option>
                     <option value="in_review">In Review</option>
                     <option value="done">Done</option>
+                    <option value="design">Design</option>
                   </select>
                 </div>
 
@@ -813,6 +841,20 @@ export default function TasksPage() {
                   />
                 </div>
               </div>
+
+              {editStatus === "blocked" && (
+                <div className="mt-4">
+                  <label className="text-sm text-slate-400 mb-1 block">Blocked Reason *</label>
+                  <input
+                    type="text"
+                    value={editBlocker}
+                    onChange={(e) => setEditBlocker(e.target.value)}
+                    className="w-full bg-slate-800 border border-slate-700 rounded-lg py-2 px-3 text-white focus:outline-none focus:ring-2 focus:ring-cyan-500"
+                    placeholder="Why is this task blocked?"
+                    required
+                  />
+                </div>
+              )}
             </div>
 
             <div className="flex justify-between mt-6">
@@ -831,6 +873,12 @@ export default function TasksPage() {
                 </button>
                 <button
                   onClick={async () => {
+                    // Require blocker reason when setting status to blocked
+                    if (editStatus === "blocked" && !editBlocker.trim()) {
+                      alert("Please provide a reason why this task is blocked");
+                      return;
+                    }
+                    
                     await updateTask(editingTask.id, {
                       title: editTitle,
                       description: editDescription,
@@ -840,6 +888,7 @@ export default function TasksPage() {
                       project_id: editProject,
                       estimated_minutes: editEstimate ? parseInt(editEstimate) : undefined,
                       type: editType,
+                      blocker: editStatus === "blocked" ? editBlocker : undefined,
                     });
                     setEditingTask(null);
                   }}

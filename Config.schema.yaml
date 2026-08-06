@@ -1,0 +1,11 @@
+# Configuration Schema for Mission Control Dashboard v2
+# 
+# Environment Variables:
+- DATABASE_URL - Postgres connection string (required) or SQLite file path
+- NEXT_PUBLIC_API_BASE_URL - API endpoint base URL (default: /api in dev, http://localhost:3001/api in prod)
+- SERVER_PORT - Port for Express server (default: 3001 for production, 3000 for development)
+- NODE_ENV - Environment variable (development | staging | production)
+- MSW_ENABLED - Enable Mock Service Worker for API mocking (true/false)
+
+# Logging Configuration:
+log.level = debug         # log levels: trace|debug|info|warn|error|fatal

@@ -34,6 +34,8 @@ interface DesignTask {
   assigned_to?: string;
   priority: "high" | "medium" | "low";
   created_at: string;
+  project_id?: string;
+  estimated_minutes?: number;
 }
 
 interface Task {
@@ -304,43 +306,63 @@ export default function ProjectsPage() {
                       <span className="text-slate-500 text-sm">({designTasks.length})</span>
                     </div>
                     <p className="text-slate-400 text-sm mb-4">Tasks in design review. Approve to move to backlog.</p>
-                    <div className="grid gap-3">
-                      {designTasks.map((task) => (
-                        <div
-                          key={task.id}
-                          className="bg-slate-900/50 border border-purple-500/30 rounded-xl p-4 hover:border-purple-500/50 transition-colors"
-                        >
-                          <div className="flex items-start justify-between mb-2">
-                            <div className="flex items-center gap-2">
-                              <span className="text-xs text-slate-500">{task.id}</span>
-                              <span className="px-2 py-0.5 bg-purple-500/20 text-purple-400 rounded text-xs font-medium">
-                                Design
-                              </span>
-                            </div>
-                            <div className="flex items-center gap-1">
-                              <Flag className="w-3 h-3" style={{ color: priorityColors[task.priority] }} />
-                              <span className="text-xs text-slate-400 capitalize">{task.priority}</span>
-                            </div>
-                          </div>
-                          <h3 className="text-white font-medium mb-1">{task.title}</h3>
-                          {task.description && (
-                            <p className="text-slate-400 text-sm mb-3">{task.description}</p>
-                          )}
-                          <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-1 text-xs text-slate-500">
-                              <User className="w-3 h-3" />
-                              <span className="capitalize">{task.owner}</span>
-                            </div>
-                            <button
-                              onClick={() => moveToBacklog(task.id)}
-                              className="text-xs text-cyan-400 hover:text-cyan-300 flex items-center gap-1"
+                    <div className="overflow-x-auto">
+                      <table className="w-full">
+                        <thead>
+                          <tr className="text-left text-xs text-slate-500 border-b border-slate-800">
+                            <th className="pb-2 font-medium">ID</th>
+                            <th className="pb-2 font-medium">Created</th>
+                            <th className="pb-2 font-medium">Project</th>
+                            <th className="pb-2 font-medium">Title</th>
+                            <th className="pb-2 font-medium">Estimate</th>
+                            <th className="pb-2 font-medium">Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {designTasks.map((task) => (
+                            <tr
+                              key={task.id}
+                              className="border-b border-purple-500/20 hover:bg-slate-800/50 transition-colors"
                             >
-                              Move to Backlog
-                              <ArrowRight className="w-3 h-3" />
-                            </button>
-                          </div>
-                        </div>
-                      ))}
+                              <td className="py-3 pr-4">
+                                <span className="text-xs text-slate-500">{task.id}</span>
+                              </td>
+                              <td className="py-3 pr-4">
+                                <span className="text-xs text-slate-400">
+                                  {task.created_at ? new Date(task.created_at).toLocaleDateString() : '-'}
+                                </span>
+                              </td>
+                              <td className="py-3 pr-4">
+                                <span className="text-xs text-cyan-400">
+                                  {task.project_id || 'other'}
+                                </span>
+                              </td>
+                              <td className="py-3 pr-4">
+                                <div className="flex items-center gap-2">
+                                  <span className="text-white text-sm">{task.title}</span>
+                                  <span className="px-1.5 py-0.5 bg-purple-500/20 text-purple-400 rounded text-xs">
+                                    Design
+                                  </span>
+                                </div>
+                              </td>
+                              <td className="py-3 pr-4">
+                                <span className="text-xs text-slate-400">
+                                  {task.estimated_minutes ? `${task.estimated_minutes}m` : '-'}
+                                </span>
+                              </td>
+                              <td className="py-3">
+                                <button
+                                  onClick={() => moveToBacklog(task.id)}
+                                  className="text-xs text-cyan-400 hover:text-cyan-300 flex items-center gap-1"
+                                >
+                                  Move to Backlog
+                                  <ArrowRight className="w-3 h-3" />
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
                     </div>
                   </div>
                 )}
