@@ -46,6 +46,16 @@ export interface TaskFilters {
   priority?: string;
 }
 
+export interface PaginationOptions {
+  page?: number;
+  limit?: number;
+}
+
+export interface PaginatedResult<T> {
+  tasks: T[];
+  total: number;
+}
+
 export class TasksRepository {
   private filePath: string;
   private configPath: string;
@@ -60,7 +70,7 @@ export class TasksRepository {
 
   // ============ READ ============
 
-  findAll(filters?: TaskFilters): Task[] {
+  findAll(filters?: TaskFilters, pagination?: PaginationOptions): PaginatedResult<Task> {
     const tasks = this.readTasks();
     let result = Object.values(tasks);
 
@@ -69,7 +79,16 @@ export class TasksRepository {
     if (filters?.project_id) result = result.filter(t => t.project_id === filters.project_id);
     if (filters?.priority) result = result.filter(t => t.priority === filters.priority);
 
-    return result;
+    // Sort by created_at descending (newest first)
+    result.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+
+    const total = result.length;
+    const page = pagination?.page || 1;
+    const limit = pagination?.limit || 20;
+    const start = (page - 1) * limit;
+    const paginated = result.slice(start, start + limit);
+
+    return { tasks: paginated, total };
   }
 
   findById(id: string): Task | null {

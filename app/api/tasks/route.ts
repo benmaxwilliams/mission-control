@@ -11,9 +11,10 @@ export async function GET(request: NextRequest) {
     project_id: searchParams.get('project_id') || undefined,
     priority: searchParams.get('priority') || undefined,
   };
-  
-  const tasks = repo.findAll(filters);
-  return NextResponse.json({ success: true, data: tasks });
+  const page = parseInt(searchParams.get('page') || '1', 10);
+  const limit = parseInt(searchParams.get('limit') || '20', 10);
+  const result = repo.findAll(filters, { page, limit });
+  return NextResponse.json({ success: true, data: result.tasks, total: result.total, page, limit });
 }
 
 export async function POST(request: NextRequest) {

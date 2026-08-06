@@ -95,11 +95,21 @@ export default function TasksPage() {
   const [filterOwner, setFilterOwner] = useState<string>("");
   const [filterProject, setFilterProject] = useState<string>("");
   const [searchQuery, setSearchQuery] = useState("");
+  const [listPage, setListPage] = useState(1);
+  const [listTotal, setListTotal] = useState(0);
+  const LIST_PAGE_SIZE = 20;
 
   useEffect(() => {
-    fetchTasks();
     fetchProjects();
   }, []);
+
+  useEffect(() => {
+    if (viewMode === "list") {
+      fetchTasks(true);
+    } else {
+      fetchTasks(false);
+    }
+  }, [viewMode, listPage, filterStatus, filterPriority, filterOwner, filterProject]);
 
   const fetchProjects = async () => {
     try {
@@ -118,11 +128,25 @@ export default function TasksPage() {
     }
   };
 
-  const fetchTasks = async () => {
+  const fetchTasks = async (forList = false) => {
     try {
-      const res = await fetch("/api/tasks");
-      const json = await res.json();
-      setTasks(json.data || json);
+      if (forList) {
+        // Paginated fetch for list view
+        const params = new URLSearchParams({ page: listPage.toString(), limit: LIST_PAGE_SIZE.toString() });
+        if (filterStatus) params.set('status', filterStatus);
+        if (filterPriority) params.set('priority', filterPriority);
+        if (filterOwner) params.set('owner', filterOwner);
+        if (filterProject) params.set('project_id', filterProject);
+        const res = await fetch(`/api/tasks?${params}`);
+        const json = await res.json();
+        setTasks(json.data || []);
+        setListTotal(json.total || 0);
+      } else {
+        // Full fetch for kanban view
+        const res = await fetch("/api/tasks");
+        const json = await res.json();
+        setTasks(json.data || json);
+      }
     } catch (error) {
       console.error("Failed to fetch tasks:", error);
     } finally {
@@ -234,11 +258,11 @@ export default function TasksPage() {
     setDraggedTask(null);
   };
 
-  const getTasksByStatus = (status: string) => filteredTasks.filter((t) => t.status === status);
+  const getTasksByStatus = (status: string) => kanbanVisibleTasks.filter((t) => t.status === status);
 
   // Group tasks by project for swimlane view
   const getProjects = () => {
-    const projectIds = [...new Set(filteredTasks.map(t => t.project_id || 'other'))];
+    const projectIds = [...new Set(kanbanVisibleTasks.map(t => t.project_id || 'other'))];
     return projectIds.map(id => {
       const project = projects.find(p => p.id === id);
       return {
@@ -249,7 +273,17 @@ export default function TasksPage() {
   };
 
   const getTasksByStatusAndProject = (status: string, projectId: string) => 
-    filteredTasks.filter((t) => t.status === status && (t.project_id || 'other') === projectId);
+    kanbanVisibleTasks.filter((t) => t.status === status && (t.project_id || 'other') === projectId);
+
+  // Kanban: only show tasks created within the last 48 hours
+  const isTaskVisibleInKanban = (task: Task) => {
+    const created = new Date(task.created_at).getTime();
+    const now = Date.now();
+    const ageHours = (now - created) / (1000 * 60 * 60);
+    return ageHours <= 48;
+  };
+
+  const kanbanVisibleTasks = tasks.filter(isTaskVisibleInKanban);
 
   const filteredTasks = tasks.filter(t => {
     if (t.status === DESIGN_STATUS) return false;
@@ -272,9 +306,11 @@ export default function TasksPage() {
     setFilterOwner("");
     setFilterProject("");
     setSearchQuery("");
+    setListPage(1);
   };
 
   const hasFilters = filterStatus || filterPriority || filterOwner || filterProject || searchQuery;
+  const totalPages = Math.ceil(listTotal / LIST_PAGE_SIZE);
 
   const formatDate = (dateStr: string) => {
     const date = new Date(dateStr);
@@ -358,7 +394,7 @@ export default function TasksPage() {
                   <label className="text-xs text-slate-400 mb-1 block">Status</label>
                   <select
                     value={filterStatus}
-                    onChange={(e) => setFilterStatus(e.target.value)}
+                    onChange={(e) => { setFilterStatus(e.target.value); setListPage(1); }}
                     className="bg-slate-800 border border-slate-700 rounded-lg py-1.5 px-3 text-white text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500"
                   >
                     <option value="">All</option>
@@ -375,7 +411,7 @@ export default function TasksPage() {
                   <label className="text-xs text-slate-400 mb-1 block">Priority</label>
                   <select
                     value={filterPriority}
-                    onChange={(e) => setFilterPriority(e.target.value)}
+                    onChange={(e) => { setFilterPriority(e.target.value); setListPage(1); }}
                     className="bg-slate-800 border border-slate-700 rounded-lg py-1.5 px-3 text-white text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500"
                   >
                     <option value="">All</option>
@@ -389,7 +425,7 @@ export default function TasksPage() {
                   <label className="text-xs text-slate-400 mb-1 block">Owner</label>
                   <select
                     value={filterOwner}
-                    onChange={(e) => setFilterOwner(e.target.value)}
+                    onChange={(e) => { setFilterOwner(e.target.value); setListPage(1); }}
                     className="bg-slate-800 border border-slate-700 rounded-lg py-1.5 px-3 text-white text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500"
                   >
                     <option value="">All</option>
@@ -403,7 +439,7 @@ export default function TasksPage() {
                   <label className="text-xs text-slate-400 mb-1 block">Project</label>
                   <select
                     value={filterProject}
-                    onChange={(e) => setFilterProject(e.target.value)}
+                    onChange={(e) => { setFilterProject(e.target.value); setListPage(1); }}
                     className="bg-slate-800 border border-slate-700 rounded-lg py-1.5 px-3 text-white text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500"
                   >
                     <option value="">All</option>
@@ -511,90 +547,120 @@ export default function TasksPage() {
               ))}
             </div>
           ) : (
-            <div className="bg-slate-900/50 border border-slate-800 rounded-xl overflow-hidden">
-              <table className="w-full">
-                <thead className="bg-slate-800/50">
-                  <tr>
-                    <th className="text-left text-xs font-medium text-slate-400 uppercase tracking-wider px-4 py-3">ID</th>
-                    <th className="text-left text-xs font-medium text-slate-400 uppercase tracking-wider px-4 py-3">Title</th>
-                    <th className="text-left text-xs font-medium text-slate-400 uppercase tracking-wider px-4 py-3">Status</th>
-                    <th className="text-left text-xs font-medium text-slate-400 uppercase tracking-wider px-4 py-3">Type</th>
-                    <th className="text-left text-xs font-medium text-slate-400 uppercase tracking-wider px-4 py-3">Priority</th>
-                    <th className="text-left text-xs font-medium text-slate-400 uppercase tracking-wider px-4 py-3">Owner</th>
-                    <th className="text-left text-xs font-medium text-slate-400 uppercase tracking-wider px-4 py-3">Created</th>
-                    <th className="text-left text-xs font-medium text-slate-400 uppercase tracking-wider px-4 py-3">Estimate</th>
-                    <th className="text-right text-xs font-medium text-slate-400 uppercase tracking-wider px-4 py-3">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-800">
-                  {filteredTasks.map((task) => (
-                    <tr key={task.id} className="hover:bg-slate-800/30 transition-colors">
-                      <td className="px-4 py-3 text-sm text-slate-500">{task.id}</td>
-                      <td className="px-4 py-3">
-                        <div className="text-sm text-white font-medium">{task.title}</div>
-                        {task.description && (
-                          <div className="text-xs text-slate-500 line-clamp-1">{task.description}</div>
-                        )}
-                      </td>
-                      <td className="px-4 py-3">
-                        <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${
-                          task.status === "done" ? "bg-green-500/20 text-green-400" :
-                          task.status === "in_review" ? "bg-amber-500/20 text-amber-400" :
-                          task.status === "in_progress" ? "bg-indigo-500/20 text-indigo-400" :
-                          "bg-slate-700 text-slate-400"
-                        }`}>
-                          {task.status.replace("_", " ")}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3">
-                        {task.type === "defect" ? (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-red-500/20 text-red-400">
-                            Defect
-                          </span>
-                        ) : (
-                          <span className="text-sm text-slate-400">Task</span>
-                        )}
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="flex items-center gap-1">
-                          <Flag className="w-3.5 h-3.5" style={{ color: priorityColors[task.priority] }} />
-                          <span className="text-sm text-slate-300 capitalize">{task.priority}</span>
-                        </div>
-                      </td>
-                      <td className="px-4 py-3 text-sm text-slate-300 capitalize">{task.owner}</td>
-                      <td className="px-4 py-3 text-sm text-slate-500">{formatDate(task.created_at)}</td>
-                      <td className="px-4 py-3 text-sm text-slate-500">
-                        {task.estimated_minutes ? `${task.estimated_minutes}m` : "-"}
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        <button 
-                          onClick={() => {
-                            setEditingTask(task);
-                            setEditTitle(task.title);
-                            setEditDescription(task.description || "");
-                            setEditPriority(task.priority);
-                            setEditStatus(task.status);
-                            setEditOwner(task.owner);
-                            setEditProject(task.project_id || "other");
-                            setEditEstimate(task.estimated_minutes?.toString() || "");
-                            setEditType(task.type || "task");
-                            setEditBlocker(task.blocker || "");
-                          }}
-                          className="text-slate-500 hover:text-cyan-400 transition-colors"
-                        >
-                          <Edit2 className="w-4 h-4" />
-                        </button>
-                      </td>
+            <>
+              <div className="bg-slate-900/50 border border-slate-800 rounded-xl overflow-hidden">
+                <table className="w-full">
+                  <thead className="bg-slate-800/50">
+                    <tr>
+                      <th className="text-left text-xs font-medium text-slate-400 uppercase tracking-wider px-4 py-3">ID</th>
+                      <th className="text-left text-xs font-medium text-slate-400 uppercase tracking-wider px-4 py-3">Title</th>
+                      <th className="text-left text-xs font-medium text-slate-400 uppercase tracking-wider px-4 py-3">Status</th>
+                      <th className="text-left text-xs font-medium text-slate-400 uppercase tracking-wider px-4 py-3">Type</th>
+                      <th className="text-left text-xs font-medium text-slate-400 uppercase tracking-wider px-4 py-3">Priority</th>
+                      <th className="text-left text-xs font-medium text-slate-400 uppercase tracking-wider px-4 py-3">Owner</th>
+                      <th className="text-left text-xs font-medium text-slate-400 uppercase tracking-wider px-4 py-3">Created</th>
+                      <th className="text-left text-xs font-medium text-slate-400 uppercase tracking-wider px-4 py-3">Estimate</th>
+                      <th className="text-right text-xs font-medium text-slate-400 uppercase tracking-wider px-4 py-3">Actions</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-              {filteredTasks.length === 0 && (
-                <div className="p-8 text-center text-slate-500">
-                  {hasFilters ? "No tasks match your filters" : "No tasks yet"}
+                  </thead>
+                  <tbody className="divide-y divide-slate-800">
+                    {filteredTasks.map((task) => (
+                      <tr key={task.id} className="hover:bg-slate-800/30 transition-colors">
+                        <td className="px-4 py-3 text-sm text-slate-500">{task.id}</td>
+                        <td className="px-4 py-3">
+                          <div className="text-sm text-white font-medium">{task.title}</div>
+                          {task.description && (
+                            <div className="text-xs text-slate-500 line-clamp-1">{task.description}</div>
+                          )}
+                        </td>
+                        <td className="px-4 py-3">
+                          <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${
+                            task.status === "done" ? "bg-green-500/20 text-green-400" :
+                            task.status === "in_review" ? "bg-amber-500/20 text-amber-400" :
+                            task.status === "in_progress" ? "bg-indigo-500/20 text-indigo-400" :
+                            "bg-slate-700 text-slate-400"
+                          }`}>
+                            {task.status.replace("_", " ")}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3">
+                          {task.type === "defect" ? (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-red-500/20 text-red-400">
+                              Defect
+                            </span>
+                          ) : (
+                            <span className="text-sm text-slate-400">Task</span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="flex items-center gap-1">
+                            <Flag className="w-3.5 h-3.5" style={{ color: priorityColors[task.priority] }} />
+                            <span className="text-sm text-slate-300 capitalize">{task.priority}</span>
+                          </div>
+                        </td>
+                        <td className="px-4 py-3 text-sm text-slate-300 capitalize">{task.owner}</td>
+                        <td className="px-4 py-3 text-sm text-slate-500">{formatDate(task.created_at)}</td>
+                        <td className="px-4 py-3 text-sm text-slate-500">
+                          {task.estimated_minutes ? `${task.estimated_minutes}m` : "-"}
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          <button 
+                            onClick={() => {
+                              setEditingTask(task);
+                              setEditTitle(task.title);
+                              setEditDescription(task.description || "");
+                              setEditPriority(task.priority);
+                              setEditStatus(task.status);
+                              setEditOwner(task.owner);
+                              setEditProject(task.project_id || "other");
+                              setEditEstimate(task.estimated_minutes?.toString() || "");
+                              setEditType(task.type || "task");
+                              setEditBlocker(task.blocker || "");
+                            }}
+                            className="text-slate-500 hover:text-cyan-400 transition-colors"
+                          >
+                            <Edit2 className="w-4 h-4" />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                {filteredTasks.length === 0 && (
+                  <div className="p-8 text-center text-slate-500">
+                    {hasFilters ? "No tasks match your filters" : "No tasks yet"}
+                  </div>
+                )}
+              </div>
+
+              {/* Pagination */}
+              {totalPages > 1 && (
+                <div className="flex items-center justify-between mt-4 px-2">
+                  <span className="text-sm text-slate-400">
+                    Showing {(listPage - 1) * LIST_PAGE_SIZE + 1}–{Math.min(listPage * LIST_PAGE_SIZE, listTotal)} of {listTotal} tasks
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => setListPage(p => Math.max(1, p - 1))}
+                      disabled={listPage === 1}
+                      className="px-3 py-1.5 text-sm bg-slate-800 border border-slate-700 rounded-lg text-slate-300 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                    >
+                      Previous
+                    </button>
+                    <span className="text-sm text-slate-400">
+                      Page {listPage} of {totalPages}
+                    </span>
+                    <button
+                      onClick={() => setListPage(p => Math.min(totalPages, p + 1))}
+                      disabled={listPage === totalPages}
+                      className="px-3 py-1.5 text-sm bg-slate-800 border border-slate-700 rounded-lg text-slate-300 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                    >
+                      Next
+                    </button>
+                  </div>
                 </div>
               )}
-            </div>
+            </>
           )}
         </div>
       </main>
