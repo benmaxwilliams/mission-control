@@ -82,7 +82,7 @@ export default function ProjectsPage() {
     try {
       const res = await fetch("/api/tasks");
       const data = await res.json();
-      setAllTasks(data);
+      setAllTasks(data.data || []);
     } catch (error) {
       console.error("Failed to fetch tasks:", error);
     }
@@ -270,6 +270,19 @@ export default function ProjectsPage() {
     );
   };
 
+  // Get task counts by status for a project
+  const getProjectTaskCounts = (projectId: string) => {
+    const projectTasks = allTasks.filter(t => t.project_id === projectId);
+    return {
+      total: projectTasks.length,
+      backlog: projectTasks.filter(t => t.status === 'backlog').length,
+      in_progress: projectTasks.filter(t => t.status === 'in_progress').length,
+      blocked: projectTasks.filter(t => t.status === 'blocked').length,
+      in_review: projectTasks.filter(t => t.status === 'in_review').length,
+      done: projectTasks.filter(t => t.status === 'done').length,
+    };
+  };
+
   return (
     <div className="min-h-screen bg-slate-950">
       <Sidebar />
@@ -416,7 +429,29 @@ export default function ProjectsPage() {
                           onClick={(e) => e.stopPropagation()}
                           className="flex-1 h-1 bg-slate-700 rounded-lg appearance-none cursor-pointer"
                         />
-                        <span className="text-slate-500 text-sm">{project.linkedTaskIds.length} tasks</span>
+                        <span className="text-slate-500 text-sm">{getProjectTaskCounts(project.id).total} tasks</span>
+                        <div className="flex gap-1.5">
+                          {getProjectTaskCounts(project.id).in_progress > 0 && (
+                            <span className="px-1.5 py-0.5 rounded text-[10px] bg-indigo-500/20 text-indigo-400" title="In Progress">
+                              {getProjectTaskCounts(project.id).in_progress}
+                            </span>
+                          )}
+                          {getProjectTaskCounts(project.id).blocked > 0 && (
+                            <span className="px-1.5 py-0.5 rounded text-[10px] bg-red-500/20 text-red-400" title="Blocked">
+                              {getProjectTaskCounts(project.id).blocked}
+                            </span>
+                          )}
+                          {getProjectTaskCounts(project.id).in_review > 0 && (
+                            <span className="px-1.5 py-0.5 rounded text-[10px] bg-amber-500/20 text-amber-400" title="In Review">
+                              {getProjectTaskCounts(project.id).in_review}
+                            </span>
+                          )}
+                          {getProjectTaskCounts(project.id).done > 0 && (
+                            <span className="px-1.5 py-0.5 rounded text-[10px] bg-green-500/20 text-green-400" title="Done">
+                              {getProjectTaskCounts(project.id).done}
+                            </span>
+                          )}
+                        </div>
                         <ChevronRight className="w-4 h-4 text-slate-500" />
                       </div>
                     </div>

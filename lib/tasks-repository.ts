@@ -4,7 +4,7 @@ import path from 'path';
 const TASKS_PATH = 'C:\\Users\\bwill\\.openclaw\\shared\\TASKS.json';
 const CONFIG_PATH = 'C:\\Users\\bwill\\.openclaw\\shared\\TASKS.config';
 
-export const VALID_STATUSES = ['design', 'backlog', 'assigned', 'in_progress', 'in_review', 'blocked', 'done'];
+export const VALID_STATUSES = ['backlog', 'in_progress', 'blocked', 'in_review', 'design', 'done'];
 export const VALID_PRIORITIES = ['low', 'medium', 'high', 'critical'];
 export const VALID_TYPES = ['task', 'defect', 'story', 'bug'];
 export const VALID_OWNERS = ['foreman', 'builder', 'schedule-manager', 'architect', 'Ben', 'subagent'];
