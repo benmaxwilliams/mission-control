@@ -68,6 +68,20 @@ export class TasksRepository {
     this.configPath = configPath;
   }
 
+  // ============ VALIDATION HELPERS ============
+
+  /** Scans all tasks for invalid status values. Call at startup to catch corruption. */
+  validateAllStatuses(): { taskId: string; invalidStatus: string }[] {
+    const tasks = this.readTasks();
+    const invalid: { taskId: string; invalidStatus: string }[] = [];
+    for (const [id, task] of Object.entries(tasks)) {
+      if (task.status && !VALID_STATUSES.includes(task.status)) {
+        invalid.push({ taskId: id, invalidStatus: task.status });
+      }
+    }
+    return invalid;
+  }
+
   // ============ READ ============
 
   findAll(filters?: TaskFilters, pagination?: PaginationOptions): PaginatedResult<Task> {

@@ -1,7 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { TasksRepository } from '@/lib/tasks-repository';
+import { TasksRepository, VALID_STATUSES } from '@/lib/tasks-repository';
 
 const repo = new TasksRepository();
+
+// Startup validation: warn if any tasks have invalid statuses
+const invalidStatuses = repo.validateAllStatuses();
+if (invalidStatuses.length > 0) {
+  console.warn(
+    `[TasksRepository] WARNING: ${invalidStatuses.length} task(s) have invalid statuses: ` +
+    invalidStatuses.map(s => `${s.taskId}='${s.invalidStatus}'`).join(', ')
+  );
+}
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
